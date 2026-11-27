@@ -387,7 +387,8 @@ function construirResumen_(ss, sh) {
       si(suma('Ingreso', w) + '-' + enUso('Ingreso', d, h, 'F', 'Inversión')),
       si(suma('Gasto', w) + '-' + suma('Reembolso', w)),
       si(enUso('Traspaso', d, h, 'G', 'Ahorro') + '-' + enUso('Traspaso', d, h, 'F', 'Ahorro')),
-      si(suma('Inversión', w)),
+      // Inversión neta: lo invertido más los traspasos a cuentas de inversión, menos lo que se saca de ellas.
+      si(suma('Inversión', w) + '+' + enUso('Traspaso', d, h, 'G', 'Inversión') + '-' + enUso('Traspaso', d, h, 'F', 'Inversión')),
       si('C' + r + '-D' + r + '-E' + r + '-F' + r),
       // Sobrante acumulado: lo que tenías al empezar en las cuentas del día a día más el resultado de cada ciclo.
       si((r === T0 ? 'SUMIFS(' + CU('C') + ',' + CU('B') + ',"Día a día")' : 'H' + (r - 1)) + '+G' + r)

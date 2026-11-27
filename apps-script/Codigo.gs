@@ -81,6 +81,9 @@ function doGet(e) {
     if (r[1] === 'Traspaso' && uso[r[6]] === 'Ahorro') ahorro += imp;
     if (r[1] === 'Traspaso' && uso[r[5]] === 'Ahorro') ahorro -= imp;
     if (r[1] === 'Inversión') inversion += imp;
+    // Sacar dinero de una cuenta de inversión resta de la inversión; meterlo con un traspaso suma.
+    if (r[1] === 'Traspaso' && uso[r[6]] === 'Inversión') inversion += imp;
+    if (r[1] === 'Traspaso' && uso[r[5]] === 'Inversión') inversion -= imp;
   });
   // Inicio del ciclo con su hora: lo apuntado ese día antes de la nómina es del ciclo anterior.
   const desde = inicio ? Utilities.formatDate(inicio, tz, 'yyyy-MM-dd HH:mm') : '';

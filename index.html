@@ -429,15 +429,16 @@ function render(){
   // cuentas
   $('accLabel').textContent=T.dest?'Desde':'Cuenta';
   const ac=$('accs');ac.innerHTML='';
-  CUENTAS.forEach(a=>ac.appendChild(chip(a,a===S.acc,()=>{S.acc=a;if(S.dest===a)S.dest=CUENTAS.find(x=>x!==a);render()})));
-  if(S.acc&&!CUENTAS.includes(S.acc))ac.appendChild(chip(S.acc,true,()=>{}));
+  const origenes=S.tipo==='Traspaso'?CUENTAS.concat(INVS):CUENTAS;
+  origenes.forEach(a=>ac.appendChild(chip(a,a===S.acc,()=>{S.acc=a;if(!destinos().includes(S.dest))S.dest=destinos()[0];render()})));
+  if(S.acc&&!origenes.includes(S.acc))ac.appendChild(chip(S.acc,true,()=>{}));
   // destino
   // En Inversión solo se elige destino si hay más de una cuenta de inversión activa.
   const elegirInv=S.tipo==='Inversión'&&INVS.length>1;
   $('destBlock').style.display=S.tipo==='Traspaso'||elegirInv?'block':'none';
   const ds=$('dests');ds.innerHTML='';
-  if(S.tipo==='Traspaso')CUENTAS.filter(a=>a!==S.acc).forEach(a=>ds.appendChild(chip(a,a===S.dest,()=>{S.dest=a;render()})));
-  if(S.tipo==='Traspaso'&&S.dest&&!CUENTAS.includes(S.dest))ds.appendChild(chip(S.dest,true,()=>{}));
+  if(S.tipo==='Traspaso')destinos().forEach(a=>ds.appendChild(chip(a,a===S.dest,()=>{S.dest=a;render()})));
+  if(S.tipo==='Traspaso'&&S.dest&&!destinos().includes(S.dest))ds.appendChild(chip(S.dest,true,()=>{}));
   if(elegirInv){
     INVS.forEach(a=>ds.appendChild(chip(a,a===S.dest,()=>{S.dest=a;render()})));
     if(S.dest&&!INVS.includes(S.dest))ds.appendChild(chip(S.dest,true,()=>{}));
@@ -447,6 +448,7 @@ function render(){
   if(S.tipo==='Inversión')h=`Se mueve de tu cuenta a ${S.dest||CARTERA}.`;
   else if(S.tipo==='Ingreso'&&S.cat==='Saveback')h=`El Saveback entra directamente en ${CARTERA}.`;
   else if(S.tipo==='Reembolso')h='Resta de lo gastado en esa categoría, no cuenta como ingreso.';
+  else if(S.tipo==='Traspaso'&&INVS.includes(S.acc))h='Sacar dinero de una inversión resta de la inversión del ciclo.';
   $('hint').textContent=h;
   // métodos
   const ms=$('metodos');ms.innerHTML='';
@@ -460,12 +462,16 @@ function render(){
   $('editBar').style.display=EDIT?'flex':'none';
   sv.textContent=ok?(EDIT?`Guardar cambios · ${fmt(val)} €`:`Guardar ${fmt(val)} €`):(val>0?(S.tipo==='Traspaso'?'Elige destino':'Elige una categoría'):'Guardar');
 }
+// Destinos de un traspaso: las cuentas normales; si sale de una inversión, también las otras inversiones.
+function destinos(){
+  return CUENTAS.concat(INVS.includes(S.acc)?INVS:[]).filter(a=>a!==S.acc);
+}
 function selectTipo(k){
   S.tipo=k;S.cat=null;S.showAll=false;
   const T=TIPOS[k];
   S.acc=(prefs[k]&&CUENTAS.includes(prefs[k].acc))?prefs[k].acc:T.acc;
   S.dest=T.dest||null;
-  if(k==='Traspaso'&&S.dest===S.acc)S.dest=CUENTAS.find(x=>x!==S.acc);
+  if(k==='Traspaso'&&!destinos().includes(S.dest))S.dest=destinos()[0];
   if(k==='Inversión'&&prefs[k]&&INVS.includes(prefs[k].dest))S.dest=prefs[k].dest;
   S.met=(prefs[k]&&prefs[k].met)||(k==='Gasto'?'Tarjeta':k==='Reembolso'?'Bizum':'Transferencia');
   render();
@@ -627,6 +633,8 @@ function renderList(){
     if(m.t==='Traspaso'&&usoDe(m.dest)==='Ahorro')aho+=m.i;
     if(m.t==='Traspaso'&&usoDe(m.acc)==='Ahorro')aho-=m.i;
     if(m.t==='Inversión')inv+=m.i;
+    if(m.t==='Traspaso'&&usoDe(m.dest)==='Inversión')inv+=m.i;
+    if(m.t==='Traspaso'&&usoDe(m.acc)==='Inversión')inv-=m.i;
   });
   // Sobrante acumulado: lo que queda en las cuentas del día a día, igual que en el Resumen.
   const sob=Object.keys(saldos).filter(k=>usoDe(k)==='Día a día').reduce((t,k)=>t+saldos[k],0);
@@ -812,6 +820,8 @@ function totales(lista){
     if(m.t==='Traspaso'&&usoDe(m.dest)==='Ahorro')t.aho+=m.i;
     if(m.t==='Traspaso'&&usoDe(m.acc)==='Ahorro')t.aho-=m.i;
     if(m.t==='Inversión')t.inv+=m.i;
+    if(m.t==='Traspaso'&&usoDe(m.dest)==='Inversión')t.inv+=m.i;
+    if(m.t==='Traspaso'&&usoDe(m.acc)==='Inversión')t.inv-=m.i;
   });
   t.bal=t.ing-t.gas-t.aho-t.inv;return t;
 }
@@ -1017,7 +1027,7 @@ function conConfig(){
   const c=datos&&datos.config,k=JSON.stringify(c||null);
   if(k===cfgVista)return;
   cfgVista=k;aplicaConfig(c);
-  if(!CUENTAS.includes(S.acc)||(S.dest&&!INVS.includes(S.dest)&&S.dest!==CARTERA&&!CUENTAS.includes(S.dest)))selectTipo(S.tipo);else render();
+  if(!(CUENTAS.includes(S.acc)||(S.tipo==='Traspaso'&&INVS.includes(S.acc)))||(S.dest&&!INVS.includes(S.dest)&&S.dest!==CARTERA&&!CUENTAS.includes(S.dest)))selectTipo(S.tipo);else render();
 }
 aplicaConfig(datos&&datos.config);cfgVista=JSON.stringify((datos&&datos.config)||null);
 selectTipo('Gasto');renderList();estado();
