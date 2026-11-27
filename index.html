@@ -352,7 +352,7 @@ const TOP=8;
 let CTAS=[{n:'BBVA',uso:'Día a día',ciclo:true,activa:true},{n:'Trade Republic',uso:'Día a día',ciclo:false,activa:true},
   {n:'TR Ahorro',uso:'Ahorro',ciclo:false,activa:true},{n:'Cobee',uso:'Día a día',ciclo:false,activa:true},
   {n:'Cartera',uso:'Inversión',ciclo:false,activa:true}];
-let CUENTAS=[],CARTERA='Cartera',HAY_INV=true;
+let CUENTAS=[],INVS=[],CARTERA='Cartera',HAY_INV=true;
 const usoDe=n=>(CTAS.find(c=>c.n===n)||{}).uso;
 function aplicaConfig(conf){
   if(conf&&conf.cuentas&&conf.cuentas.length)CTAS=conf.cuentas;
@@ -364,6 +364,7 @@ function aplicaConfig(conf){
     if(l.metodos&&l.metodos.length)METODOS=l.metodos;
   }
   CUENTAS=CTAS.filter(c=>c.activa&&c.uso!=='Inversión').map(c=>c.n);
+  INVS=CTAS.filter(c=>c.activa&&c.uso==='Inversión').map(c=>c.n);
   const cart=CTAS.find(c=>c.activa&&c.uso==='Inversión')||CTAS.find(c=>c.uso==='Inversión');
   CARTERA=cart?cart.n:'Cartera';HAY_INV=!!cart;
   // Cuenta por defecto: la de la nómina principal; para invertir y traspasar, la siguiente del día a día.
@@ -431,13 +432,19 @@ function render(){
   CUENTAS.forEach(a=>ac.appendChild(chip(a,a===S.acc,()=>{S.acc=a;if(S.dest===a)S.dest=CUENTAS.find(x=>x!==a);render()})));
   if(S.acc&&!CUENTAS.includes(S.acc))ac.appendChild(chip(S.acc,true,()=>{}));
   // destino
-  $('destBlock').style.display=S.tipo==='Traspaso'?'block':'none';
+  // En Inversión solo se elige destino si hay más de una cuenta de inversión activa.
+  const elegirInv=S.tipo==='Inversión'&&INVS.length>1;
+  $('destBlock').style.display=S.tipo==='Traspaso'||elegirInv?'block':'none';
   const ds=$('dests');ds.innerHTML='';
   if(S.tipo==='Traspaso')CUENTAS.filter(a=>a!==S.acc).forEach(a=>ds.appendChild(chip(a,a===S.dest,()=>{S.dest=a;render()})));
   if(S.tipo==='Traspaso'&&S.dest&&!CUENTAS.includes(S.dest))ds.appendChild(chip(S.dest,true,()=>{}));
+  if(elegirInv){
+    INVS.forEach(a=>ds.appendChild(chip(a,a===S.dest,()=>{S.dest=a;render()})));
+    if(S.dest&&!INVS.includes(S.dest))ds.appendChild(chip(S.dest,true,()=>{}));
+  }
   // pista
   let h='';
-  if(S.tipo==='Inversión')h=`Se mueve de tu cuenta a ${CARTERA}.`;
+  if(S.tipo==='Inversión')h=`Se mueve de tu cuenta a ${S.dest||CARTERA}.`;
   else if(S.tipo==='Ingreso'&&S.cat==='Saveback')h=`El Saveback entra directamente en ${CARTERA}.`;
   else if(S.tipo==='Reembolso')h='Resta de lo gastado en esa categoría, no cuenta como ingreso.';
   $('hint').textContent=h;
@@ -459,6 +466,7 @@ function selectTipo(k){
   S.acc=(prefs[k]&&CUENTAS.includes(prefs[k].acc))?prefs[k].acc:T.acc;
   S.dest=T.dest||null;
   if(k==='Traspaso'&&S.dest===S.acc)S.dest=CUENTAS.find(x=>x!==S.acc);
+  if(k==='Inversión'&&prefs[k]&&INVS.includes(prefs[k].dest))S.dest=prefs[k].dest;
   S.met=(prefs[k]&&prefs[k].met)||(k==='Gasto'?'Tarjeta':k==='Reembolso'?'Bizum':'Transferencia');
   render();
 }
@@ -516,12 +524,12 @@ $('save').onclick=()=>{
   fechaHoy();horaYa();
   const val=parseFloat(S.amt.replace(',','.'));
   let acc=S.acc,dest=S.dest||'';
-  if(S.tipo==='Inversión')dest=CARTERA;
+  if(S.tipo==='Inversión')dest=S.dest||CARTERA;
   if(S.tipo==='Ingreso'&&S.cat==='Saveback')acc=CARTERA;
   const m={id:uid(),f:$('fecha').value||today(),h:$('hora').value||'',t:S.tipo,i:val,cat:S.tipo==='Traspaso'?'':S.cat,acc,dest,d:$('nota').value.trim(),met:S.met};
   if(EDIT)return guardaEdicion(m);
   cola.push(m);guardaCola();lastSaved=m;
-  prefs[S.tipo]={acc:S.acc,met:S.met};savePrefs();
+  prefs[S.tipo]={acc:S.acc,met:S.met};if(S.tipo==='Inversión')prefs[S.tipo].dest=S.dest;savePrefs();
   limpiaForm();
   render();renderList();
   toast(`${m.t} de ${fmt(val)} € guardado`,true);
@@ -714,7 +722,7 @@ function editar(m){
   S.cat=m.cat||null;S.showAll=false;S.met=m.met||S.met;
   // En Saveback la cuenta es la cartera, que no sale entre las cuentas: se deja la de siempre.
   if(!(m.t==='Ingreso'&&m.cat==='Saveback'))S.acc=m.acc;
-  if(m.t==='Traspaso')S.dest=m.dest||null;
+  if(m.t==='Traspaso'||m.t==='Inversión')S.dest=m.dest||S.dest;
   $('fecha').value=m.f;fechaManual=m.f!==today();$('hora').value=m.h||'';horaManual=true;$('nota').value=m.d||'';
   detalles(false);$('pad').classList.remove('open');render();
 }
@@ -1009,7 +1017,7 @@ function conConfig(){
   const c=datos&&datos.config,k=JSON.stringify(c||null);
   if(k===cfgVista)return;
   cfgVista=k;aplicaConfig(c);
-  if(!CUENTAS.includes(S.acc)||(S.dest&&S.dest!==CARTERA&&!CUENTAS.includes(S.dest)))selectTipo(S.tipo);else render();
+  if(!CUENTAS.includes(S.acc)||(S.dest&&!INVS.includes(S.dest)&&S.dest!==CARTERA&&!CUENTAS.includes(S.dest)))selectTipo(S.tipo);else render();
 }
 aplicaConfig(datos&&datos.config);cfgVista=JSON.stringify((datos&&datos.config)||null);
 selectTipo('Gasto');renderList();estado();
