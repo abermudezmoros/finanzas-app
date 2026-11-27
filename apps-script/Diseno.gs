@@ -386,7 +386,8 @@ function construirResumen_(ss, sh) {
     tabla.push([
       si(suma('Ingreso', w) + '-' + enUso('Ingreso', d, h, 'F', 'Inversión')),
       si(suma('Gasto', w) + '-' + suma('Reembolso', w)),
-      si(enUso('Traspaso', d, h, 'G', 'Ahorro') + '-' + enUso('Traspaso', d, h, 'F', 'Ahorro')),
+      // Ahorro neto: traspasos a ahorro, menos lo que sale del ahorro (traspasos e inversiones hechas desde él).
+      si(enUso('Traspaso', d, h, 'G', 'Ahorro') + '-' + enUso('Traspaso', d, h, 'F', 'Ahorro') + '-' + enUso('Inversión', d, h, 'F', 'Ahorro')),
       // Inversión neta: lo invertido más los traspasos a cuentas de inversión, menos lo que se saca de ellas.
       si(suma('Inversión', w) + '+' + enUso('Traspaso', d, h, 'G', 'Inversión') + '-' + enUso('Traspaso', d, h, 'F', 'Inversión')),
       si('C' + r + '-D' + r + '-E' + r + '-F' + r),

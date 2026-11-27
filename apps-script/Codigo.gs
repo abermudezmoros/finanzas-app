@@ -81,6 +81,8 @@ function doGet(e) {
     if (r[1] === 'Traspaso' && uso[r[6]] === 'Ahorro') ahorro += imp;
     if (r[1] === 'Traspaso' && uso[r[5]] === 'Ahorro') ahorro -= imp;
     if (r[1] === 'Inversión') inversion += imp;
+    // Invertir dinero de una cuenta de ahorro lo saca del ahorro (si no, se contaría dos veces).
+    if (r[1] === 'Inversión' && uso[r[5]] === 'Ahorro') ahorro -= imp;
     // Sacar dinero de una cuenta de inversión resta de la inversión; meterlo con un traspaso suma.
     if (r[1] === 'Traspaso' && uso[r[6]] === 'Inversión') inversion += imp;
     if (r[1] === 'Traspaso' && uso[r[5]] === 'Inversión') inversion -= imp;

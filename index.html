@@ -445,7 +445,7 @@ function render(){
   }
   // pista
   let h='';
-  if(S.tipo==='Inversión')h=`Se mueve de tu cuenta a ${S.dest||CARTERA}.`;
+  if(S.tipo==='Inversión')h=`Se mueve de tu cuenta a ${S.dest||CARTERA}.`+(usoDe(S.acc)==='Ahorro'?' Al salir de tu ahorro, resta del ahorro del ciclo.':'');
   else if(S.tipo==='Ingreso'&&S.cat==='Saveback')h=`El Saveback entra directamente en ${CARTERA}.`;
   else if(S.tipo==='Reembolso')h='Resta de lo gastado en esa categoría, no cuenta como ingreso.';
   else if(S.tipo==='Traspaso'&&INVS.includes(S.acc))h='Sacar dinero de una inversión resta de la inversión del ciclo.';
@@ -632,6 +632,7 @@ function renderList(){
     if(m.t==='Reembolso')gas-=m.i;
     if(m.t==='Traspaso'&&usoDe(m.dest)==='Ahorro')aho+=m.i;
     if(m.t==='Traspaso'&&usoDe(m.acc)==='Ahorro')aho-=m.i;
+    if(m.t==='Inversión'&&usoDe(m.acc)==='Ahorro')aho-=m.i;
     if(m.t==='Inversión')inv+=m.i;
     if(m.t==='Traspaso'&&usoDe(m.dest)==='Inversión')inv+=m.i;
     if(m.t==='Traspaso'&&usoDe(m.acc)==='Inversión')inv-=m.i;
@@ -819,6 +820,7 @@ function totales(lista){
     if(m.t==='Reembolso')t.gas-=m.i;
     if(m.t==='Traspaso'&&usoDe(m.dest)==='Ahorro')t.aho+=m.i;
     if(m.t==='Traspaso'&&usoDe(m.acc)==='Ahorro')t.aho-=m.i;
+    if(m.t==='Inversión'&&usoDe(m.acc)==='Ahorro')t.aho-=m.i;
     if(m.t==='Inversión')t.inv+=m.i;
     if(m.t==='Traspaso'&&usoDe(m.dest)==='Inversión')t.inv+=m.i;
     if(m.t==='Traspaso'&&usoDe(m.acc)==='Inversión')t.inv-=m.i;
